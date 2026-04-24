@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>XSS Context Analyzer</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+/* ── WALLPAPER BACKGROUND ── */
+body{
+  width:560px; height:620px;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-size:13px; color:#e0e0e0;
+  display:flex; flex-direction:column; overflow:hidden;
+  background-color:#080c14;
+  background-image:
+    repeating-linear-gradient(
+      120deg,
+      transparent,
+      transparent 60px,
+      rgba(255,107,53,0.03) 60px,
+      rgba(255,107,53,0.03) 61px
+    );
+  position:relative;
+}
+
+/* XSS watermark text in background */
+body::before{
+  content:'XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS XSS';
+  position:absolute; top:0; left:0; right:0; bottom:0;
+  font-size:22px; font-weight:900; color:rgba(255,107,53,0.045);
+  letter-spacing:12px; line-height:2.6;
+  word-break:break-all; padding:12px;
+  pointer-events:none; z-index:0;
+  font-family:monospace;
+}
+
+/* All content above watermark */
+header,.tabs,.panes,footer{ position:relative; z-index:1; }
+
+/* ── HEADER ── */
+header{
+  background:rgba(15,15,30,0.96);
+  border-bottom:1px solid rgba(255,107,53,0.25);
+  padding:10px 15px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.logo{ display:flex; align-items:center; gap:8px; }
+.logo-icon{ font-size:20px; }
+.logo-text{ font-size:15px; font-weight:700; color:#ff6b35; letter-spacing:.3px; }
+.logo-sub{ font-size:9px; color:#555; margin-top:1px; letter-spacing:.5px; }
+.hright{ display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+.status{ font-size:10px; padding:2px 9px; border-radius:8px; font-weight:600; }
+.s-scan{ background:#1a2a4a; color:#90caf9; }
+.s-done{ background:#0a2a0a; color:#69f0ae; }
+.s-none{ background:#2a1a0a; color:#ffd54f; }
+.credit{ font-size:9px; color:#333; letter-spacing:.3px; }
+
+/* URL bar */
+.urlbar{
+  padding:4px 15px; background:rgba(10,10,20,0.95);
+  border-bottom:1px solid rgba(255,107,53,0.1);
+  font-size:10px; color:#4a5a8a; font-family:monospace;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  flex-shrink:0;
+}
+
+/* ── TABS ── */
+.tabs{
+  display:flex; background:rgba(12,12,24,0.97);
+  border-bottom:2px solid rgba(255,107,53,0.2);
+  flex-shrink:0;
+}
+.tab{
+  flex:1; padding:8px 4px; font-size:11px; font-weight:600;
+  color:#444; cursor:pointer; text-align:center;
+  border-bottom:2px solid transparent; margin-bottom:-2px;
+  transition:all .15s; display:flex; align-items:center;
+  justify-content:center; gap:4px; white-space:nowrap;
+}
+.tab:hover{ color:#aaa; background:rgba(255,107,53,0.05); }
+.tab.active{ color:#ff6b35; border-bottom-color:#ff6b35; background:rgba(255,107,53,0.04); }
+.badge{
+  font-size:9px; padding:1px 5px; border-radius:6px;
+  font-weight:700; min-width:14px; text-align:center; line-height:1.4;
+}
+.bc{ background:#5a0a00; color:#ff6b35; }
+.bh{ background:#3a1800; color:#ffab40; }
+.bo{ background:#003a14; color:#69f0ae; }
+.bg{ background:#1a1a30; color:#555; }
+
+/* ── PANES ── */
+.panes{ flex:1; overflow:hidden; }
+.pane{ display:none; height:100%; overflow-y:auto; }
+.pane.active{ display:block; }
+
+/* ── REFLECTION CARD ── */
+.rcard{
+  margin:8px; border-radius:8px;
+  background:rgba(15,15,28,0.95);
+  border:1px solid rgba(255,107,53,0.15);
+  overflow:hidden;
+}
+.rcard-head{
+  display:flex; align-items:center; gap:7px;
+  padding:9px 12px;
+  background:rgba(255,107,53,0.06);
+  border-bottom:1px solid rgba(255,107,53,0.1);
+  flex-wrap:wrap;
+}
+.risk-pill{
+  font-size:10px; font-weight:700; padding:2px 9px;
+  border-radius:5px; flex-shrink:0; letter-spacing:.3px;
+}
+.CRITICAL{ background:#4a0008; color:#ff5252; border:1px solid #ff525255; }
+.HIGH    { background:#3a1800; color:#ff8c00; border:1px solid #ff8c0055; }
+.MEDIUM  { background:#3a2800; color:#ffd54f; border:1px solid #ffd54f55; }
+.LOW     { background:#003a14; color:#69f0ae; border:1px solid #69f0ae55; }
+.UNKNOWN { background:#1a1a30; color:#90caf9; border:1px solid #90caf955; }
+.rcard-title{ font-size:12px; font-weight:700; color:#ff8c55; flex:1; }
+.rcard-tag{
+  font-size:11px; font-family:monospace; background:#0d0d20;
+  padding:2px 8px; border-radius:4px; color:#ffd54f;
+  border:1px solid #2a2a40; flex-shrink:0;
+}
+.rcard-body{ padding:10px 12px; }
+
+/* Param + value row */
+.pv-row{ display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+.pv-item{ display:flex; flex-direction:column; gap:2px; }
+.pv-label{ font-size:9px; color:#555; letter-spacing:.5px; text-transform:uppercase; }
+.pv-val{ font-family:monospace; font-size:11px; background:#0a0a1a; padding:2px 8px; border-radius:4px; color:#90caf9; border:1px solid #1a1a30; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pv-val.orange{ color:#ff8c55; }
+.pv-val.green{ color:#69f0ae; }
+
+/* Location row */
+.loc-row{ font-size:10px; color:#5c6bc0; margin-bottom:8px; font-family:monospace; }
+
+/* Context viewer */
+.ctx-label{ font-size:9px; color:#444; letter-spacing:.5px; text-transform:uppercase; margin-bottom:4px; display:flex; align-items:center; gap:6px; }
+.ctx-label span{ color:#ff6b35; }
+.ctx-block{
+  background:#050510; border:1px solid #1a1a30; border-radius:5px;
+  padding:8px 10px; font-family:monospace; font-size:10px;
+  line-height:1.7; margin-bottom:8px; overflow-x:auto;
+}
+.ctx-before{ color:#444; }
+.ctx-match { color:#ffd54f; background:rgba(255,213,79,0.08); padding:1px 3px; border-radius:2px; font-weight:700; }
+.ctx-after { color:#444; }
+.ctx-arrow { color:#ff6b35; font-weight:700; }
+
+/* Tag info section */
+.tag-info{ background:rgba(255,107,53,0.04); border:1px solid rgba(255,107,53,0.1); border-radius:5px; padding:9px 11px; margin-bottom:8px; }
+.ti-row{ display:flex; align-items:flex-start; gap:6px; margin-bottom:4px; font-size:11px; }
+.ti-icon{ flex-shrink:0; width:14px; }
+.ti-text{ color:#bbb; line-height:1.5; }
+.ti-text.orange{ color:#ff8c55; }
+.ti-text.green{ color:#69f0ae; }
+.ti-text.red{ color:#ff5252; }
+.ti-text.blue{ color:#90caf9; }
+
+/* Attributes list */
+.attr-list{ display:flex; gap:5px; flex-wrap:wrap; margin-top:2px; }
+.attr-pill{ font-size:9px; padding:1px 6px; border-radius:3px; background:#1a1a30; color:#90caf9; font-family:monospace; border:1px solid #2a2a40; }
+
+/* ── INPUT FIELDS PANE ── */
+.icard{ margin:8px; border-radius:7px; background:rgba(15,15,28,0.95); border:1px solid #1a1a30; overflow:hidden; }
+.icard-head{ padding:8px 12px; background:rgba(255,107,53,0.04); border-bottom:1px solid #1a1a30; display:flex; align-items:center; gap:7px; }
+.icard-tag{ font-family:monospace; font-size:11px; background:#0d0d20; padding:2px 8px; border-radius:4px; color:#ffd54f; border:1px solid #2a2a40; }
+.icard-name{ font-size:12px; font-weight:600; color:#e0e0e0; flex:1; }
+.icard-type{ font-size:10px; padding:1px 6px; border-radius:4px; background:#1a1a30; color:#888; font-family:monospace; }
+.icard-body{ padding:8px 12px; font-size:11px; color:#666; line-height:1.6; }
+.icard-path{ font-family:monospace; font-size:10px; color:#3a4a6a; margin-top:3px; }
+
+/* ── PARAMS PANE ── */
+.param-row{ padding:9px 15px; border-bottom:1px solid rgba(255,107,53,0.08); display:flex; align-items:center; gap:8px; }
+.param-key{ font-family:monospace; font-size:12px; color:#ff8c55; font-weight:600; min-width:100px; }
+.param-val{ font-family:monospace; font-size:11px; color:#90caf9; background:#0a0a1a; padding:2px 8px; border-radius:4px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.param-src{ font-size:9px; color:#444; flex-shrink:0; }
+
+/* ── EMPTY / LOADING ── */
+.empty{ display:flex; flex-direction:column; align-items:center; justify-content:center; height:220px; gap:10px; color:#333; font-size:13px; text-align:center; padding:20px; }
+.empty-icon{ font-size:36px; }
+.empty-sub{ font-size:11px; color:#2a2a40; line-height:1.6; }
+.loading{ display:flex; align-items:center; justify-content:center; height:220px; color:#3a3a6a; gap:8px; font-size:13px; }
+
+/* ── FOOTER ── */
+footer{
+  display:flex; gap:8px; padding:9px 15px;
+  background:rgba(12,12,24,0.97);
+  border-top:1px solid rgba(255,107,53,0.15);
+  flex-shrink:0; align-items:center;
+}
+button{
+  flex:1; padding:7px 0; border-radius:6px; font-size:12px;
+  font-weight:600; border:none; cursor:pointer; transition:opacity .15s;
+}
+button:hover{ opacity:.85; }
+.bp{ background:#ff6b35; color:#fff; }
+.bs{ background:#1a1a30; color:#90caf9; }
+.credit-footer{ font-size:9px; color:#252535; text-align:right; flex-shrink:0; white-space:nowrap; }
+
+/* Scrollbar */
+::-webkit-scrollbar{ width:4px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-thumb{ background:#2a2a40; border-radius:2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎯</div>
+    <div>
+      <div class="logo-text">XSS Context Analyzer</div>
+      <div class="logo-sub">REFLECTION POINT DETECTOR</div>
+    </div>
+  </div>
+  <div class="hright">
+    <div id="status" class="status s-scan">Scanning…</div>
+    <div class="credit">Crafted by Chandan Kumar</div>
+  </div>
+</header>
+
+<div class="urlbar" id="urlbar">—</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="reflections">🔍 Reflections <span class="badge bg" id="tb0">0</span></div>
+  <div class="tab" data-tab="inputs">📝 Inputs <span class="badge bg" id="tb1">0</span></div>
+  <div class="tab" data-tab="params">🔗 URL Params <span class="badge bg" id="tb2">0</span></div>
+</div>
+
+<div class="panes">
+  <div class="pane active" id="pane-reflections">
+    <div class="loading">⏳ Looking for reflections…</div>
+  </div>
+  <div class="pane" id="pane-inputs">
+    <div class="loading">⏳ Scanning input fields…</div>
+  </div>
+  <div class="pane" id="pane-params">
+    <div class="loading">⏳ Reading URL params…</div>
+  </div>
+</div>
+
+<footer>
+  <button class="bs" id="btn-rescan">↺ Rescan</button>
+  <button class="bp" id="btn-export">⬇ Export</button>
+  <div class="credit-footer">XSS Context Analyzer v1.0</div>
+</footer>
+
+<script src="popup.js"></script>
+</body>
+</html>

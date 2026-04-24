@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "XSS Context Analyzer",
+  "version": "1.0.0",
+  "description": "Finds reflected input points in DOM, shows tag context and risky patterns. For authorized testing of your own websites only. Crafted by Chandan Kumar.",
+
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting",
+    "tabs"
+  ],
+
+  "host_permissions": ["<all_urls>"],
+
+  "background": {
+    "service_worker": "src/background/sw.js"
+  },
+
+  "content_scripts": [{
+    "matches": ["http://*/*", "https://*/*", "file:///*"],
+    "js": ["src/content/analyzer.js"],
+    "run_at": "document_idle",
+    "all_frames": false
+  }],
+
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16":  "icons/icon16.png",
+      "48":  "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  }
+}
