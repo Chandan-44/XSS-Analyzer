@@ -169,7 +169,7 @@ This tool is intended for:
 **Chandan Kumar**
 Cyber Security Researcher | XSS Specialist
 
-* 💼 LinkedIn: (Add your link)
+* 💼 LinkedIn: https://linkedin.com/in/chandan-kumar-eh/
 * 🐙 GitHub: https://github.com/Chandan-44
 
 -
